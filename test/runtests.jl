@@ -482,23 +482,4 @@ using DoubleFloats: Double64
     end
 end
 
-@testset "Optical Theorem" begin
-    for (r, m) in [(100.0,    1.33 + 0.0im),
-                    (100.0,    1.33 + 0.01im),
-                    (100.0,    1.33 + 0.1im)
-                    (1_000.0,  1.33 + 0.0im),
-                    (1_000.0,  1.33 + 0.01im),
-                    (1_000.0,  1.33 + 0.1im),
-                    (10_000.0, 1.33 + 0.0im),
-                    (10_000.0, 1.33 + 0.01im),
-                    (10_000.0, 1.33 + 0.1im)]
-            k = 1.0
-            x = k*r
-            A = mie_amplitudes(x, m, 1.0; _default_nmax(x, m))
-            im_amplitude = imag(A)
-            sigma =  π*(r^2) #cross-section
-            pred_amplitude = sigma*k/(4*pi)
-            @test isapprox(A, , rtol = 1e-12, atol = 1e-14)
-    end
-end
 include("near_field_tests.jl")
