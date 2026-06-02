@@ -5,8 +5,8 @@ export riccati_bessel, log_derivative
 """
     riccati_bessel(x::Real, N::Integer)
 
-Riccati-Bessel functions ψ_n(x) = x·j_n(x) and χ_n(x) = −x·y_n(x), and their
-derivatives, for n = 0..N. Returns `(psi, chi, psi_prime, chi_prime)`, each a
+Computes the Riccati-Bessel functions ψ_n(x) = x·j_n(x) and χ_n(x) = −x·y_n(x), and their
+derivatives,for a given order N and argument x. Returns `(psi, chi, psi_prime, chi_prime)`, each a
 `Vector{T}` with `T = float(typeof(x))`; index `n+1` holds order `n`.
 
 Stability:
@@ -29,7 +29,7 @@ function riccati_bessel(x::Real, N::Integer)
     s, c = sin(xf), cos(xf)
     inv_x = one(T) / xf
 
-    # χ_n via forward recurrence (stable for all n).
+    # χ_n via forward recurrence (stable for all n). chi_0 = cos(x) and chi_1 = cos(x)/x 
     chi[1] = c
     if N ≥ 1
         chi[2] = c * inv_x + s
