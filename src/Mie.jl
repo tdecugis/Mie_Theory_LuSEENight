@@ -347,6 +347,78 @@ end
 # ---------------------------------------------------------------------------
 
 """
+    mie_near_field(a, b, kr, μ, φ) -> (E_r, E_θ, E_φ)
+
+Near-field at a single point using pre-computed Mie coefficients `a`, `b`
+(from [`mie_coefficients`](@ref)). Skips the coefficient computation — use
+this overload when evaluating at many `(kr, μ, φ)` for fixed `(x, m)`, e.g.
+a grid scan, to avoid recomputing the same recurrence per pixel.
+"""
+function mie_near_field(a::AbstractVector{<:Complex}, b::AbstractVector{<:Complex},
+                        kr::Real, μ::Real, φ::Real)
+    N_mie = length(a)
+    length(b) == N_mie || throw(ArgumentError("a and b must have equal length"))
+    T   = float(real(eltype(a)))
+    Tc  = Complex{T}
+    krf = T(kr)
+    μf  = T(μ)
+    φf  = T(φ)
+
+    rb  = riccati_bessel(krf, N_mie)
+    ψ   = rb.psi;  ψp = rb.psi_prime
+    χ   = rb.chi;  χp = rb.chi_prime
+
+    inv_kr = one(T) / krf
+    cosφ   = cos(φf)
+    sinφ   = sin(φf)
+    sinθ   = sqrt(max(zero(T), one(T) - μf*μf))
+
+    phase_inc = exp(Tc(0, krf * μf))
+    Er = sinθ * cosφ * phase_inc
+    Eθ = μf   * cosφ * phase_inc
+    Eφ = -sinφ        * phase_inc
+
+    π_nm1 = zero(T)
+    π_n   = one(T)
+    i_pow = Tc(0, 1)
+
+    @inbounds for n in 1:N_mie
+        Tn  = T(n)
+        τ_n = Tn * μf * π_n - T(n + 1) * π_nm1
+        En  = i_pow * (T(2n + 1) / (Tn * T(n + 1)))
+
+        ψn  = ψ[n + 1];  ψpn = ψp[n + 1]
+        χn  = χ[n + 1];  χpn = χp[n + 1]
+        ξn  = complex(ψn,  -χn)
+        ξpn = complex(ψpn, -χpn)
+
+        z3  = ξn  * inv_kr
+        dz3 = ξpn * inv_kr
+
+        nnp1    = Tn * T(n + 1)
+        cosφ_πn = cosφ * π_n
+        cosφ_τn = cosφ * τ_n
+        sinφ_πn = sinφ * π_n
+        sinφ_τn = sinφ * τ_n
+        sinθ_πn = sinθ * π_n
+
+        an = a[n]; bn = b[n]
+        Er += En * (Tc(0, 1) * an * nnp1 * cosφ * sinθ_πn * z3 * inv_kr)
+        Eθ += En * (Tc(0, 1) * an * cosφ_τn * dz3 - bn * cosφ_πn * z3)
+        Eφ += En * (-Tc(0, 1) * an * sinφ_πn * dz3 + bn * sinφ_τn * z3)
+
+        if n < N_mie
+            π_np1 = (T(2n + 1) / Tn) * μf * π_n - (T(n + 1) / Tn) * π_nm1
+            π_nm1 = π_n
+            π_n   = π_np1
+            i_pow *= Tc(0, 1)
+        end
+    end
+
+    return (Er, Eθ, Eφ)
+end
+
+"""
     mie_near_field(x, m, kr, μ, φ; N) -> (E_r, E_θ, E_φ)
 
 Total external electric field (incident + scattered) in spherical components at
@@ -382,98 +454,16 @@ function mie_near_field(x::Real, m::Number, kr::Real, μ::Real, φ::Real;
                         N::Integer = _default_nf_nmax(x, m))
     N ≥ 1 || throw(ArgumentError("N must be positive"))
     kr ≥ x || throw(DomainError(kr, "near-field requires kr ≥ x (outside sphere)"))
-
     T  = _realtype(x, m)
     Tc = Complex{T}
-    xf = T(x)
-    mc = Tc(m)
-    krf = T(kr)
-    μf  = T(μ)
-    φf  = T(φ)
-
-    # Mie coefficients at boundary x. For n much larger than x the coefficients
-    # underflow to NaN/Inf in the standard formulation, so cap the coefficient
-    # array length at the precision-aware boundary truncation. Beyond that
-    # length we treat a_n = b_n = 0, which is correct to machine precision.
+    xf = T(x); mc = Tc(m)
     N_mie  = min(N, _default_nmax(xf, mc))
     coeffs = mie_coefficients(xf, mc, N_mie)
-    a, b   = coeffs.a, coeffs.b
-
-    # Riccati-Bessel functions at field-point ρ = kr. We only need the outgoing
-    # ξ_n = ψ_n − iχ_n series, so iterate to N_mie (scattered series cut-off).
-    rb = riccati_bessel(krf, N_mie)
-    ψ  = rb.psi
-    ψp = rb.psi_prime
-    χ  = rb.chi
-    χp = rb.chi_prime
-
-    inv_kr = one(T) / krf
-    cosφ = cos(φf)
-    sinφ = sin(φf)
-    # sin θ from μ; we don't validate |μ| ≤ 1 (allow analytic continuation).
-    sinθ = sqrt(max(zero(T), one(T) - μf*μf))
-
-    # --- Analytic incident plane wave ---
-    # Rotation of E_inc = x̂ exp(ikr μ) to (ê_r, ê_θ, ê_φ).
-    phase_inc = exp(Tc(0, krf * μf))
-    Er = sinθ * cosφ * phase_inc
-    Eθ = μf   * cosφ * phase_inc
-    Eφ = -sinφ        * phase_inc
-
-    # --- Scattered field via BH series ---
-    # Angle-function recurrence: π_0 = 0, π_1 = 1, τ_1 = μ.
-    π_nm1 = zero(T)
-    π_n   = one(T)
-
-    # E_n prefactor: i^n · (2n+1)/(n(n+1)).
-    i_pow = Tc(0, 1)   # i^1
-
-    @inbounds for n in 1:N_mie
-        Tn = T(n)
-        τ_n = Tn * μf * π_n - T(n + 1) * π_nm1
-
-        En = i_pow * (T(2n + 1) / (Tn * T(n + 1)))
-
-        ψn  = ψ[n + 1]
-        ψpn = ψp[n + 1]
-        χn  = χ[n + 1]
-        χpn = χp[n + 1]
-        ξn  = complex(ψn,  -χn)
-        ξpn = complex(ψpn, -χpn)
-
-        # z_n^(3)(ρ) = ξ_n/ρ; [ρ z_n^(3)]'/ρ = ξ_n'(ρ)/ρ.
-        z3   = ξn  * inv_kr
-        dz3  = ξpn * inv_kr
-
-        nnp1 = Tn * T(n + 1)
-        cosφ_πn = cosφ * π_n
-        cosφ_τn = cosφ * τ_n
-        sinφ_πn = sinφ * π_n
-        sinφ_τn = sinφ * τ_n
-        sinθ_πn = sinθ * π_n
-
-        # Scattered: i a_n N_e1n^(3) − b_n M_o1n^(3).
-        an = a[n]
-        bn = b[n]
-        # E_r:  i a_n · n(n+1) cos φ sin θ π_n · z_n^(3)/ρ
-        Er += En * (Tc(0, 1) * an * nnp1 * cosφ * sinθ_πn * z3 * inv_kr)
-        # E_θ:  i a_n cos φ τ_n [ρ z]'/ρ  − b_n cos φ π_n z_n^(3)
-        Eθ += En * (Tc(0, 1) * an * cosφ_τn * dz3 - bn * cosφ_πn * z3)
-        # E_φ:  i a_n (-sin φ π_n) [ρ z]'/ρ  − b_n (-sin φ τ_n) z_n^(3)
-        Eφ += En * (-Tc(0, 1) * an * sinφ_πn * dz3 + bn * sinφ_τn * z3)
-
-        if n < N_mie
-            π_np1 = (T(2n + 1) / Tn) * μf * π_n - (T(n + 1) / Tn) * π_nm1
-            π_nm1 = π_n
-            π_n   = π_np1
-            i_pow *= Tc(0, 1)
-        end
-    end
-
-    return (Er, Eθ, Eφ)
+    return mie_near_field(coeffs.a, coeffs.b, T(kr), T(μ), T(φ))
 end
 
 """
+    mie_near_field_cartesian(a, b, kr, μ, φ) -> (E_x, E_y, E_z)
     mie_near_field_cartesian(x, m, kr, μ, φ; N) -> (E_x, E_y, E_z)
 
 Same as [`mie_near_field`](@ref) but rotated to Cartesian basis using the
@@ -483,15 +473,26 @@ standard (ê_r, ê_θ, ê_φ) → (x̂, ŷ, ẑ) transformation:
     ê_θ = ( cos θ cos φ,  cos θ sin φ, -sin θ)
     ê_φ = (-sin φ,        cos φ,        0    )
 """
+function mie_near_field_cartesian(a::AbstractVector{<:Complex}, b::AbstractVector{<:Complex},
+                                  kr::Real, μ::Real, φ::Real)
+    Er, Eθ, Eφ = mie_near_field(a, b, kr, μ, φ)
+    T   = float(real(eltype(a)))
+    μf  = T(μ); φf = T(φ)
+    sinθ = sqrt(max(zero(T), one(T) - μf*μf))
+    cosθ = μf; cosφ = cos(φf); sinφ = sin(φf)
+    Ex = sinθ*cosφ*Er + cosθ*cosφ*Eθ - sinφ*Eφ
+    Ey = sinθ*sinφ*Er + cosθ*sinφ*Eθ + cosφ*Eφ
+    Ez = cosθ*Er      - sinθ*Eθ
+    return (Ex, Ey, Ez)
+end
+
 function mie_near_field_cartesian(x::Real, m::Number, kr::Real, μ::Real, φ::Real;
                                   N::Integer = _default_nf_nmax(x, m))
     Er, Eθ, Eφ = mie_near_field(x, m, kr, μ, φ; N = N)
     T = _realtype(x, m)
     μf = T(μ); φf = T(φ)
     sinθ = sqrt(max(zero(T), one(T) - μf*μf))
-    cosθ = μf
-    cosφ = cos(φf)
-    sinφ = sin(φf)
+    cosθ = μf; cosφ = cos(φf); sinφ = sin(φf)
     Ex = sinθ*cosφ*Er + cosθ*cosφ*Eθ - sinφ*Eφ
     Ey = sinθ*sinφ*Er + cosθ*sinφ*Eθ + cosφ*Eφ
     Ez = cosθ*Er      - sinθ*Eθ
