@@ -1,0 +1,9 @@
+name = "Mie"
+uuid = "8c2d8262-92fb-11ef-95f9-13d27d8f5e3f"
+version = "0.1.0"
+
+[deps]
+CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
+DoubleFloats = "497a8b3b-efae-58df-a0af-a86822472b78"
+Quadmath = "be4d8f0f-7fa4-5f49-b795-2f01399ab2dd"
+SpecialFunctions = "276daf66-3868-5448-9aa4-cd146d93841b"

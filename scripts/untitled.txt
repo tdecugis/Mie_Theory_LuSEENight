@@ -1,0 +1,10 @@
+#!/bin/bash
+#SBATCH --account=m4895
+#SBATCH --qos=regular
+#SBATCH --constraint=cpu
+#SBATCH --nodes=1
+#SBATCH --time=15:00:00
+#SBATCH --ntasks=1
+#SBATCH --mem=350G
+#SBATCH --cpus-per-task=128
+#SBATCH --output=slurm-%j.out
