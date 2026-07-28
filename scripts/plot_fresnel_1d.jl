@@ -64,7 +64,7 @@ ax1 = Axis(fig[1, 1];
            title  = "z/R = 16  (Fresnel transition; x/(2π) = 15.92)",
            xlabel = "transverse position  ρ / R",
            ylabel = "|E|²")
-lines!(ax1, rho_norm, I_som_16; color = :black, linestyle = :dash, linewidth = 2, label = "Sommerfeld-Lommel (sphere)")
+lines!(ax1, rho_norm, I_som_16; color = :black, linestyle = :dash, linewidth = 2, label = "Fresnel disk theory")
 lines!(ax1, rho_norm, I_mie_16;  color = :crimson, linewidth = 2, label = "Mie PEC, x = 100")
 vlines!(ax1, [1.0]; color = :gray, linestyle = :dot, label = "geometric shadow edge")
 axislegend(ax1; position = :rt)
@@ -73,7 +73,7 @@ ax2 = Axis(fig[1, 2];
            title  = "z/R = 50  (deep Fresnel)",
            xlabel = "transverse position  ρ / R",
            ylabel = "|E|²")
-lines!(ax2, rho_norm, I_som_50; color = :black, linestyle = :dash, linewidth = 2, label = "Sommerfeld-Lommel (sphere)")
+lines!(ax2, rho_norm, I_som_50; color = :black, linestyle = :dash, linewidth = 2, label = "Fresnel disk theory")
 lines!(ax2, rho_norm, I_mie_50;  color = :crimson, linewidth = 2, label = "Mie PEC, x = 100")
 vlines!(ax2, [1.0]; color = :gray, linestyle = :dot, label = "geometric shadow edge")
 axislegend(ax2; position = :rt)
