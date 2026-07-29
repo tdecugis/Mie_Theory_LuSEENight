@@ -165,3 +165,8 @@ questions are collected in [DEVELOPMENT.md](DEVELOPMENT.md).
 
 Citation metadata for this research software is provided in
 [CITATION.cff](CITATION.cff).
+
+## License
+
+Copyright © 2026 Zack Li and Thomas Decugis. Released under the
+[MIT License](LICENSE).
