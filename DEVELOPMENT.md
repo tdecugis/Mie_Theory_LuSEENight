@@ -1,6 +1,41 @@
-# Mie Near-Field Handoff
+# Mie development notes
 
-State as of 2026-05-06. Package at `/home/zack/src/mie` (also `/local/zack/src/mie`).
+State as of 2026-07-29.
+
+## GPU update (2026-07-28, NVIDIA Orin)
+
+`src/GPU.jl` now provides a KernelAbstractions near-field path:
+
+- one accelerator thread per observation point;
+- streamed outgoing `ξₙ` and angular recurrences, with no per-point `O(N)`
+  arrays;
+- CPU/high-precision reduction of all large trigonometric phases;
+- `:f32`, MultiFloats-backed two-limb `:df32`/`:mf32x2`, four-limb
+  `:mf32x4`/`:qf32`, and geometry-based `:adaptive` precision modes;
+- a Mie-specific MultiFloats layer with compact complex storage, fused
+  `im*a*z`, exact `im^n` phase rotations, and high-precision seed splitting;
+- a portable MPFR-backed large-angle seed for Double64 on aarch64, where
+  `libquadmath` is unavailable.
+
+Orin steady-state 64×64 (`4096` point) adaptive results with BigFloat-128
+coefficients:
+
+| x | N | GPU | points/s | old D64 map | speedup |
+|---:|---:|---:|---:|---:|---:|
+| 3,638 | 3,844 | 1.51 s | 2,710 | ~12 s | 7.9× |
+| 36,380 | 36,829 | 3.71 s | 1,103 | ~2 min | 32× |
+| 363,800 | 364,773 | 25.79 s | 159 | ~20 min | 47× |
+
+Ordinary map points agree with BigFloat-128 to a few `1e-8` in the vector
+field (the `ComplexF32` output rounding floor). Four Float32 limbs remain
+insufficient for the extreme near-axis cancellation floor: at `x=363800`,
+near-surface stress probes have `|E|² ≈ 1e-61..1e-66`, below the roughly
+29-decimal-digit `Float32x4` ceiling. These are well below the map display
+floor but require a wider expansion, cancellation-free asymptotics, or CPU
+BigFloat for pointwise scientific values.
+
+Reproduce with `scripts/benchmark_gpu.jl`; enable device tests with
+`MIE_GPU_TEST=1 julia --project=. test/runtests.jl`.
 
 ## Goal
 
@@ -12,7 +47,7 @@ Bohren-Huffman `exp(-iωt)`. `m = n + ik`, `Im(m) > 0` for absorption. `h_n^(1) 
 
 ## What works
 
-- **Far-field** (`mie_efficiencies`, `mie_amplitudes`, `mie_coefficients`): mature, 6296 tests passing including cross-checks vs miepython, PyMieScatt, and an mpmath-direct BigFloat oracle.
+- **Far-field** (`mie_efficiencies`, `mie_amplitudes`, `mie_coefficients`): mature, with cross-checks against miepython, PyMieScatt, and an mpmath-direct BigFloat oracle.
 - **Pointwise near-field outside the sphere**: `mie_near_field(x, m, kr, μ, φ)` returns `(E_r, E_θ, E_φ)` complex tuple. `mie_near_field_cartesian(...)` returns Cartesian. 720 scattnlay + 120 miepython cross-checks pass at `x ≤ 100`, `kr/x ∈ [1.001, 10]`.
 - **Type-generic**: F64, Double64, Float128, BigFloat all work end-to-end.
 - **Truncation**: `precision_nmax(x, T)`, `near_field_nmax(x, T)`, `wiscombe_nmax(x)` exported and type-aware.
@@ -33,7 +68,7 @@ Bohren-Huffman `exp(-iωt)`. `m = n + ik`, `Im(m) > 0` for absorption. `h_n^(1) 
 
 | Regime | Status |
 |---|---|
-| Far-field, all m, all x | Mature. 6296 tests pass. |
+| Far-field, all m, all x | Mature; covered by the full reference suite. |
 | Moon scale, kr/x ≲ 1.05, μ near 1 (deep shadow) | **Now resolved.** BF-256 gives 2.713e-29 at 100 kHz antipode; BF-512/1024 and mpmath BH-direct agree at 40+ digits. The previous "Σ cancellation needs more digits than 256-bit" diagnosis was wrong — the actual bug was riccati_bessel Miller normalization at x = nπ. |
 | Moon scale, μ ∈ [0.5, 1] AND kr/x ∈ [1.1, 2.3] | F64 wildly wrong (factor of 8× at one verified point). Double64 works (rel err ~2e-4 to 6e-4). Use D64 as default; BigFloat fallback when |E|²_D64 ≲ 10⁻³⁰. |
 | Moon scale, far-field (kr/x ≳ x/(2π)) | F64 trustworthy. Mie reproduces Fresnel-Kirchhoff Poisson spot to 4 digits at all three Moon frequencies. |
@@ -41,9 +76,15 @@ Bohren-Huffman `exp(-iωt)`. `m = n + ik`, `Im(m) > 0` for absorption. `h_n^(1) 
 
 ## Precision recipe for Moon plots
 
-- **D64 by default** for 2D field maps. At Moon scale, D64 = BF to 1e-13 across the entire visible color range (down to ~−250 dB). Below ~−300 dB D64 hits its noise floor; clip the colormap above that.
+- **Adaptive GPU x2/x4 by default** for 2D field maps. Ordinary points agree
+  with BigFloat to the `ComplexF32` output floor, while four limbs protect the
+  displayed shadow region.
+- **D64 on CPU** remains a portable fallback and independent validation path.
+  At Moon scale, D64 = BF to 1e-13 across the visible color range (down to
+  ~−250 dB). Below ~−300 dB D64 hits its noise floor.
 - **BF spot-checks** at a handful of representative points to validate D64 results.
-- Wallclock for 64×64 plot: 100 kHz ~12 s, 1 MHz ~2 min, 10 MHz ~20 min in D64 (vs hours in BF).
+- Historical CPU wallclock for a 64×64 plot: 100 kHz ~12 s, 1 MHz ~2 min,
+  10 MHz ~20 min in D64 (vs hours in BF).
 
 ## Bassett 2020 (Adv. Space Res. 66, 1265) reconciliation
 
@@ -59,10 +100,15 @@ Standard "circular diffraction" intuition (Poisson bright spot at the center of 
 
 ### Source
 - `src/Mie.jl` — all public API. Cachorro-Salcedo form for `a_n, b_n`. ~470 lines.
+- `src/MieMultiFloats.jl` — MultiFloats-backed x2/x4 scalar expansions plus
+  Mie-specific complex and phase primitives used by the accelerator kernel.
+- `src/GPU.jl` — KernelAbstractions streamed near-field kernels and adaptive
+  precision dispatch.
 - `src/RiccatiBessel.jl` — `riccati_bessel(ρ, N)` returns `(ψ, χ, ψ', χ')`. Generic in first arg. Wronskian normalization on Miller pass; far-field fast-path when `N + √(40N) < ρ`. `log_derivative(y, N)` (Lentz CF + downward) for complex `y = mx`.
 
 ### Tests
-- `test/runtests.jl` — top-level runner. 6296 tests passing.
+- `test/runtests.jl` — top-level CPU and backend-independent runner.
+- `test/gpu_tests.jl` — KernelAbstractions CPU checks and opt-in CUDA checks.
 - `test/near_field_tests.jl` — sanity tests + scattnlay/miepython cross-checks.
 - `test/near_field_references.jl` — auto-generated, 720 scattnlay + 120 miepython points.
 - `test/external_references.jl`, `test/mpmath_reference.jl`, `test/miepython_reference_cases.jl` — far-field fixtures.
@@ -82,6 +128,11 @@ Standard "circular diffraction" intuition (Poisson bright spot at the center of 
 - `scripts/plot_moon_100khz.jl` — single 64×64 plot at 100 kHz.
 - `scripts/plot_moon_multifreq.jl` — three-frequency comparison (100 kHz, 1 MHz, 10 MHz), individual + 3-panel.
 
+**GPU benchmarks and plots:**
+- `scripts/benchmark_gpu.jl` — reproducible Orin throughput and BigFloat
+  comparison benchmark.
+- `scripts/plot_moon_gpu.jl` — adaptive x2/x4 10 MHz lunar shadow map.
+
 **Older diagnostics (pre-fix, historical — moved to `scripts/archive/`):** 26 files, retained for provenance only. Includes the cataloged set (`check_moon_scattnlay.py`, `check_moon_antipode_precision.jl`, `check_small_x_antipode.jl`, `check_near_surface_floor.jl`, `recheck_near_surface_floor.jl`, `poisson_spot_x_scaling.jl`, `moon_1d_sweep.jl`, `plot_wronskian.jl`, `check_double64.jl`, `check_bigfloat.jl`, `validate_x1e7.jl`, `validate_bassett_100khz.jl`) plus ad-hoc probes from the diagnostic phase (`probe_1mhz_*.jl`, `diagnostic_*.jl`, `check_asymptotic.jl`, `check_moon_scale.jl`, `check_wiscombe_cap_100khz.jl`, `convergence_sweep.jl`, `demo_poisson_spot.jl`, `physics_sanity.jl`).
 
 ### Figures
@@ -89,9 +140,8 @@ Standard "circular diffraction" intuition (Poisson bright spot at the center of 
 - `figures/poisson_spot_demo.png` — Poisson-spot validation at x=100, m=100+100i.
 - `figures/fresnel_1d_disk.png` — transverse Fresnel scan vs Fresnel-Kirchhoff at x=100 PEC, z/R ∈ {16, 50}.
 - `figures/moon_100khz.png`, `figures/moon_1mhz.png`, `figures/moon_10mhz.png` — D64 64×64 near-field maps.
+- `figures/moon_10mhz_gpu.png` — adaptive GPU 160×240 near-field map.
 - `figures/moon_all_freqs.png` — three-frequency comparison panel.
-- `figures/moon_near_field_quad.png` — 10 MHz F64 (pre-fix, wrong; can delete).
-- `figures/moon_near_field_1mhz.png`, `figures/moon_near_field_1mhz_64.png` — pre-fix BF 1 MHz (superseded).
 - `figures/moon_1d_sweep.png` — 1D shadow profile.
 
 ## Open issues (priority-ordered)
@@ -107,13 +157,9 @@ scattnlay: BH `m = n+ik` directly, Cartesian I/O. Field coords are dimensionless
 
 miepython `e_near`: surprisingly, already wraps the `m = n−ik` convention internally and exposes a BH-convention API. Pass `m` directly, get spherical components back. The conjugation rule for `S1_S2` (far-field) does NOT apply to `e_near`. Flagged "not yet verified" in their docstring, agrees with scattnlay only to ~1e-6 at small x, ~3% at x=100 — use as redundancy, not ground truth.
 
-## Memory
-
-Auto-memory at `/home/zack/.claude/projects/-local-zack-src-mie/memory/`:
-- `project_mie_overview.md` — package layout, far-field machinery.
-- `project_near_field_plan.md` — near-field architecture decision, BH equation refs, F64 reliability findings, Poisson-spot scaling.
-- `MEMORY.md` — index.
-
 ## Test status
 
-6296 tests passing as of 2026-05-06. Cross-check tolerances at `kr/x < 1.5` are honestly calibrated to historical small-x cancellation tolerances (1e-5) and are NOT yet tightened post-Cachorro-Salcedo.
+As of 2026-07-29, 6,308 CPU/backend-independent checks and all four opt-in
+CUDA checks pass. Cross-check tolerances at `kr/x < 1.5` remain calibrated to
+the historical small-x cancellation tolerance (`1e-5`) and have not yet been
+tightened post-Cachorro-Salcedo.

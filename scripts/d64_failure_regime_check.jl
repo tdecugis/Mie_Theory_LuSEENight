@@ -1,6 +1,6 @@
 #
 # Double64 reliability check in the documented near-field failure regime:
-#   μ ∈ [0.5, 1],  kr/x ∈ [1.1, 2.3]   (HANDOFF.md)
+#   μ ∈ [0.5, 1],  kr/x ∈ [1.1, 2.3]   (DEVELOPMENT.md)
 #
 # Two tiers, same (μ, kr/x) grid:
 #   Tier 1 — x = 3.64e5 (10 MHz Moon), D64 vs BF-256   (~30 s)
@@ -10,7 +10,7 @@
 #
 # Interpretation:
 #   rel_err < 1e-5   → D64 reliable at this point
-#   rel_err ~ 1e-4   → D64 marginal (~4 significant digits), matches HANDOFF
+#   rel_err ~ 1e-4   → D64 marginal (~4 significant digits), matches DEVELOPMENT
 #   rel_err > 1e-2   → D64 unreliable, use BigFloat
 #
 
@@ -29,7 +29,7 @@ const RUN_TIER2 = "--x3e6" in ARGS
 const M_REGOLITH = 2.92 + 0.0982im   # user-specified lunar regolith
 
 # (μ, kr/x, label, in_failure_regime)
-# Failure regime: μ ∈ [0.5, 1], kr/x ∈ [1.1, 2.3]  (HANDOFF)
+# Failure regime: μ ∈ [0.5, 1], kr/x ∈ [1.1, 2.3]  (DEVELOPMENT)
 const PROBES = [
     # --- control points (outside failure regime) ---
     (-0.7,  1.2, "lit side",          false),

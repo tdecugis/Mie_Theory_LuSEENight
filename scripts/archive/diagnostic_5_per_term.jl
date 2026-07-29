@@ -15,7 +15,7 @@
 #                              (per-term magnitudes for Er are reported,
 #                               but Eθ is the carrier of the bug)
 #
-# Reproduces |E|^2 ≈ 0.0028 at BF-256 and ≈ 505 at BF-512 (HANDOFF.md).
+# Reproduces |E|^2 ≈ 0.0028 at BF-256 and ≈ 505 at BF-512 (DEVELOPMENT.md).
 #
 # Records, for each n in 1..N_mie:
 #   delta_E{r,θ,φ}(n) — the scattered contribution this term adds

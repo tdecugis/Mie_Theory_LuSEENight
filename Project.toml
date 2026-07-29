@@ -1,9 +1,23 @@
 name = "Mie"
 uuid = "8c2d8262-92fb-11ef-95f9-13d27d8f5e3f"
+authors = ["Zack Li", "Thomas Decugis"]
 version = "0.1.0"
 
 [deps]
+CUDA = "052768ef-5323-5732-b1bb-66c8b64840ba"
 CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
 DoubleFloats = "497a8b3b-efae-58df-a0af-a86822472b78"
+KernelAbstractions = "63c18a36-062a-441e-b654-da1e3ab1ce7c"
+MultiFloats = "bdf0d083-296b-4888-a5b6-7498122e68a5"
 Quadmath = "be4d8f0f-7fa4-5f49-b795-2f01399ab2dd"
 SpecialFunctions = "276daf66-3868-5448-9aa4-cd146d93841b"
+
+[compat]
+CUDA = "6.2.1"
+CairoMakie = "0.15"
+DoubleFloats = "1.8"
+KernelAbstractions = "0.9.42"
+MultiFloats = "3.2.6"
+Quadmath = "1"
+SpecialFunctions = "2.7"
+julia = "1.12"

@@ -12,7 +12,7 @@ spherical components (E_r, E_θ, E_φ) and |E|² when it works; the
 exception/symptom when it doesn't.
 
 Run:
-    cd /home/zack/src/mie && source .venv/bin/activate && \\
+    cd /path/to/Mie_Theory_LuSEENight && source .venv/bin/activate && \\
         python scripts/check_moon_scattnlay.py
 """
 

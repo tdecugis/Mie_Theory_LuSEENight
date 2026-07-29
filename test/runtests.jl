@@ -1,5 +1,4 @@
-include("../src/Mie.jl")
-using .Mie
+using Mie
 using Test
 
 # ---------------------------------------------------------------------------
@@ -483,3 +482,4 @@ using DoubleFloats: Double64
 end
 
 include("near_field_tests.jl")
+include("gpu_tests.jl")
