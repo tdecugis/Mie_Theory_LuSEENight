@@ -2,7 +2,7 @@
 # Plot 1D transverse Fresnel scan: Mie (PEC) vs Sommerfeld-Lommel sphere diffraction.
 # x = 100, z/R in {16, 50}, fine rho/R sweep.
 # Based on "Diffraction of light by an opaque sphere" (Sommergren & Weaver, 1990)
-#
+# 
 
 using Pkg
 Pkg.activate(joinpath(@__DIR__, ".."))
@@ -41,66 +41,66 @@ function mie_intensity(x::Float64, m::ComplexF64, z_norm::Float64, rho_norm::Flo
 end
 
 # ----- compute curves -----
-const X      = 100.0
-const M_PEC  = 200.0 - 10.0im
-const NPTS   = 801
+const X      = 10.0^5
+const M_PEC  = 100.0 + 20.0im
+const NPTS   = 4000
 const RHO_MAX = 3.0
 
 # For x = k*a = 100, use radius = 100 km, then wavelength = 2π*a/x
-const RADIUS_KM = 100.0
-const WAVELENGTH_KM = 2π * RADIUS_KM / X
+const RADIUS_KM = 1738.0 #km
+const WAVELENGTH_KM = 2π*RADIUS_KM/(X)
+const CLOSE_FRESNEL = round(((π*(RADIUS_KM^4)/(4*2π))^(1/3)) / RADIUS_KM)
+const FAR_FRESNEL = CLOSE_FRESNEL*3
 
 rho_norm = collect(range(0.0, RHO_MAX; length=NPTS))
 
-I_mie_16    = [mie_intensity(X, M_PEC, 16.0, r) for r in rho_norm]
-I_som_16    = [sphere_diffraction_intensity(X, 16.0, r, WAVELENGTH_KM, RADIUS_KM) for r in rho_norm]
-I_mie_50    = [mie_intensity(X, M_PEC, 50.0, r) for r in rho_norm]
-I_som_50    = [sphere_diffraction_intensity(X, 50.0, r, WAVELENGTH_KM, RADIUS_KM) for r in rho_norm]
+I_mie_16    = [mie_intensity(X, M_PEC, CLOSE_FRESNEL, r) for r in rho_norm]
+I_som_16    = [sphere_diffraction_intensity(X, CLOSE_FRESNEL, r, WAVELENGTH_KM, RADIUS_KM) for r in rho_norm]
+I_mie_50    = [mie_intensity(X, M_PEC, FAR_FRESNEL, r) for r in rho_norm]
+I_som_50    = [sphere_diffraction_intensity(X, FAR_FRESNEL, r, WAVELENGTH_KM, RADIUS_KM) for r in rho_norm]
 
 # ----- plot -----
 fig = Figure(size = (1100, 760))
 
 ax1 = Axis(fig[1, 1];
-           title  = "z/R = 16  (Fresnel transition; x/(2π) = 15.92)",
-           xlabel = "transverse position  ρ / R",
-           ylabel = "|E|²")
-lines!(ax1, rho_norm, I_som_16; color = :black, linestyle = :dash, linewidth = 2, label = "Sommerfeld-Lommel (sphere)")
-lines!(ax1, rho_norm, I_mie_16;  color = :crimson, linewidth = 2, label = "Mie PEC, x = 100")
+           title  = "z/a = $CLOSE_FRESNEL  (Transition into Fresnel zone)",
+           xlabel = "transverse position  s / a",
+           ylabel = "Relative Intensity")
+lines!(ax1, rho_norm, I_som_16; color = :black, linestyle = :dash, linewidth = 2, label = "Disk Diffraction")
+lines!(ax1, rho_norm, I_mie_16;  color = :crimson, linewidth = 2, label = "Mie PEC, x = 10000")
 vlines!(ax1, [1.0]; color = :gray, linestyle = :dot, label = "geometric shadow edge")
-axislegend(ax1; position = :rt)
+axislegend(ax1; position = :rb)
 
 ax2 = Axis(fig[1, 2];
-           title  = "z/R = 50  (deep Fresnel)",
-           xlabel = "transverse position  ρ / R",
-           ylabel = "|E|²")
-lines!(ax2, rho_norm, I_som_50; color = :black, linestyle = :dash, linewidth = 2, label = "Sommerfeld-Lommel (sphere)")
-lines!(ax2, rho_norm, I_mie_50;  color = :crimson, linewidth = 2, label = "Mie PEC, x = 100")
+           title  = "z/a = $FAR_FRESNEL  (deep Fresnel)",
+           xlabel = "transverse position  s / a",
+           ylabel = "Relative Intensity")
+lines!(ax2, rho_norm, I_som_50; color = :black, linestyle = :dash, linewidth = 2, label = "Disk Diffraction")
+lines!(ax2, rho_norm, I_mie_50;  color = :crimson, linewidth = 2, label = "Mie PEC, x = 10000")
 vlines!(ax2, [1.0]; color = :gray, linestyle = :dot, label = "geometric shadow edge")
-axislegend(ax2; position = :rt)
+axislegend(ax2; position = :rb)
 
 ax3 = Axis(fig[2, 1];
-           xlabel = "transverse position  ρ / R",
-           ylabel = "|E|² (dB)",
-           yticks = -30:5:5)
+           xlabel = "transverse position  s / a",
+           ylabel = "Relative Intensity (dB)",
+           yticks = -80:10:10)
 lines!(ax3, rho_norm, 10 .* log10.(max.(I_som_16, 1e-30)); color = :black, linestyle = :dash, linewidth = 2)
 lines!(ax3, rho_norm, 10 .* log10.(max.(I_mie_16, 1e-30));  color = :crimson, linewidth = 2)
 vlines!(ax3, [1.0]; color = :gray, linestyle = :dot)
-ylims!(ax3, -25, 5)
 
 ax4 = Axis(fig[2, 2];
-           xlabel = "transverse position  ρ / R",
-           ylabel = "|E|² (dB)",
-           yticks = -10:1:5)
+           xlabel = "transverse position  s / a",
+           ylabel = "Relative Intensity (dB)",
+           yticks = -80:10:10)
 lines!(ax4, rho_norm, 10 .* log10.(max.(I_som_50, 1e-30)); color = :black, linestyle = :dash, linewidth = 2)
 lines!(ax4, rho_norm, 10 .* log10.(max.(I_mie_50, 1e-30));  color = :crimson, linewidth = 2)
 vlines!(ax4, [1.0]; color = :gray, linestyle = :dot)
-ylims!(ax4, -8, 3)
 
 Label(fig[0, :],
-      "Fresnel zone disk diffraction:  Mie PEC sphere (x = 100) vs Fresnel disk theory",
+      "Mie Theory PEC sphere (x = $X) vs disk diffraction model",
       fontsize = 18, halign = :center)
 
-const FIG_PATH = joinpath(@__DIR__, "..", "figures", "fresnel_1d_disk.png")
+const FIG_PATH = joinpath(@__DIR__, "..", "figures", "fresnel_1d_disk.pdf")
 mkpath(dirname(FIG_PATH))
 save(FIG_PATH, fig)
 println("wrote $FIG_PATH")

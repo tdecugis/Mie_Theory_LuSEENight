@@ -88,33 +88,33 @@ function diffraction_intensity(k::Float64, a::Float64, s::Float64, z::Float64, d
     # Use more terms near boundary (v ≈ u) for better convergence
     margin = 0.1 * u
     near_boundary = abs(v - u) < margin
-
+    
+    A = (z_safe^2 + s^2 + d^2)/((z_safe + d)^2)
+    
     if v < u  # Shadow region
         # I(s,z) = 1/(z+d)² * [V_0(u,v)² + V_1(u,v)²]
-        n_terms = near_boundary ? 1000 : 150
+        n_terms = near_boundary ? 10000 : 1000
         V0 = lommel_V(0, u, v; terms=n_terms)
         V1 = lommel_V(1, u, v; terms=n_terms)
 
-        normalization = 1/(s^2 + z_safe^2 + d^2)
-        intensity = (1/(z_safe^2 + d^2)) * (abs2(V0) + abs2(V1)) / normalization
+        intensity = A * (abs2(V0) + abs2(V1)) 
     else  # Illuminated region (s > a approximately)
         # I(s,z) = 1/(z+d)² * [1 + U_1² + U_2² - 2*U_1*sin(...) - 2*U_2*cos(...)]
-        n_terms = near_boundary ? 1000 : 200
+        n_terms = near_boundary ? 1000 : 1000
 
         # Compute U1 and U2 directly
         U1 = 0.0
         U2 = 0.0
         for m in 0:(n_terms-1)
             U1 += (-1)^m * (u/v)^(1 + 2*m) * besselj(1 + 2*m, v)
-            U2 += (-1)^m * (u/v)^(3 + 2*m) * besselj(2*m, v)
+            U2 += (-1)^m * (u/v)^(2 + 2*m) * besselj(2+ 2*m, v)
         end
 
         phase = (u^2 + v^2) / (2*u)
         sin_phase = sin(phase)
         cos_phase = cos(phase)
-
-        normalization = 1/(s^2 + z_safe^2 + d^2)
-        intensity = (1/(z_safe^2 + d^2)) * (1.0 + U1^2 + U2^2 - 2*U1*sin_phase - 2*U2*cos_phase) / normalization
+        
+        intensity = A * (1.0 + U1^2 + U2^2 - 2*U1*sin_phase + 2*U2*cos_phase)
     end
 
     return max(intensity, 0.0)  # Ensure non-negative

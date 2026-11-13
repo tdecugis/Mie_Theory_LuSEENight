@@ -31,12 +31,13 @@ const C_LIGHT = 2.99792458e8
 const M = Complex{Double64}(Double64(2.92), Double64(0.0982))
 
 const FREQS = [
-    (10e6,  "10 MHz",  "10mhz"),
-    (100e6, "100 MHz", "100mhz"),
+    (0.1e6,  "0.1 MHz",  "0.1mhz")
+    #(10e6,  "10 MHz",  "10mhz"),
+    #(100e6, "100 MHz", "100mhz")
 ]
 
 const NX           = 2000
-const NZ           = 3000
+const NZ           = 3737
 const SHADOW_DEPTH = 2e6     # metres — depth of domain from lunar surface
 const CLIP_DB      = -200.0  # dB floor; D64 reliable above this at 10–100 MHz
 
