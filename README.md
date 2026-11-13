@@ -1,10 +1,10 @@
 # Mie
 
-Mie scattering and external near fields, with a high-throughput
+Mie scattering and external near fields for large size parameters, with a high-throughput
 KernelAbstractions implementation for NVIDIA GPUs and other accelerators.
 The driving application is diffraction into the lunar radio shadow.
 
-![10 MHz lunar radio shadow evaluated with the adaptive GPU kernel](notebooks/GridMoon100MHzGrid.pdf)
+![10 MHz lunar radio shadow](notebooks/GridMoon100MHzGrid.pdf)
 
 ## Installation
 
