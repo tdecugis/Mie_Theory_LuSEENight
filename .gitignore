@@ -12,3 +12,6 @@ lcov.info
 .ipynb_checkpoints/
 __pycache__/
 *.pyc
+.ipynb_checkpoints/
+__pycache__/
+*.pyc
