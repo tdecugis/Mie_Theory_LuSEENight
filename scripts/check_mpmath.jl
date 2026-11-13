@@ -5,7 +5,7 @@
 # Pass 2 of the high-precision validation arc.
 #
 # Run:
-#     julia --project=/home/zack/src/mie /home/zack/src/mie/scripts/check_mpmath.jl
+#     julia --project=. scripts/check_mpmath.jl
 
 include("../src/Mie.jl")
 using .Mie

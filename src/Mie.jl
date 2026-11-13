@@ -2,12 +2,18 @@ module Mie
 
 include("RiccatiBessel.jl")
 using .RiccatiBessel
+using KernelAbstractions
+
+include("MieMultiFloats.jl")
+using .MieMultiFloats
 
 export riccati_bessel, log_derivative
 export wiscombe_nmax, precision_nmax, near_field_nmax
 export mie_coefficients, mie_efficiencies, mie_amplitudes
 export mie_pec_coefficients, mie_pec_efficiencies, mie_pec_amplitudes
 export mie_near_field, mie_near_field_cartesian
+
+export mie_gpu_plan, mie_near_field_gpu
 
 """
     wiscombe_nmax(x) -> Int
@@ -373,7 +379,8 @@ function mie_near_field(a::AbstractVector{<:Complex}, b::AbstractVector{<:Comple
     sinφ   = sin(φf)
     sinθ   = sqrt(max(zero(T), one(T) - μf*μf))
 
-    phase_inc = exp(Tc(0, krf * μf))
+    sin_phase, cos_phase = RiccatiBessel.wide_sincos(krf * μf)
+    phase_inc = complex(cos_phase, sin_phase)
     Er = sinθ * cosφ * phase_inc
     Eθ = μf   * cosφ * phase_inc
     Eφ = -sinφ        * phase_inc
@@ -498,5 +505,7 @@ function mie_near_field_cartesian(x::Real, m::Number, kr::Real, μ::Real, φ::Re
     Ez = cosθ*Er      - sinθ*Eθ
     return (Ex, Ey, Ez)
 end
+
+include("GPU.jl")
 
 end # module

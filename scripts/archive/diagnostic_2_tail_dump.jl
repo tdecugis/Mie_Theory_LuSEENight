@@ -29,7 +29,7 @@ function run()
         x  = big(3640.0)
         m  = Complex{BigFloat}(big"2.2", big"0.02")
         # kr/x = 1.0162: Moon antipode 28 km above back surface at 100 kHz —
-        # actual failing point per HANDOFF.md
+        # actual failing point per DEVELOPMENT.md
         kr = big"1.0162" * x
 
         N_NF = _default_nf_nmax(x, m)

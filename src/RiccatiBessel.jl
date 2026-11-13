@@ -1,6 +1,25 @@
 module RiccatiBessel
+using DoubleFloats: Double64
 
 export riccati_bessel, log_derivative
+
+"""
+    wide_sincos(x)
+
+`sincos` with a portable large-argument path for `Double64`.  DoubleFloats.jl
+delegates large-angle reduction to libquadmath, which is unavailable on
+aarch64 Linux.  Only the two initial recurrence seeds need transcendental
+evaluation, so an MPFR-backed reduction has negligible cost relative to a
+Moon-scale Mie series.
+"""
+wide_sincos(x::Real) = sincos(x)
+
+function wide_sincos(x::Double64)
+    setprecision(BigFloat, 160) do
+        s, c = sincos(BigFloat(x))
+        return Double64(s), Double64(c)
+    end
+end
 
 """
     riccati_bessel(x::Real, N::Integer)
@@ -26,7 +45,7 @@ function riccati_bessel(x::Real, N::Integer)
     psi_prime = Vector{T}(undef, N + 1)
     chi_prime = Vector{T}(undef, N + 1)
 
-    s, c = sin(xf), cos(xf)
+    s, c = wide_sincos(xf)
     inv_x = one(T) / xf
 
     # χ_n via forward recurrence (stable for all n). chi_0 = cos(x) and chi_1 = cos(x)/x 

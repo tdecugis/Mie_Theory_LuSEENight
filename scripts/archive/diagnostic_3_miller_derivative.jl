@@ -26,7 +26,7 @@ function run()
     x_real = 3640.0
     m_real = 2.2 + 0.02im
     # kr/x = 1.0162: Moon antipode 28 km above back surface at 100 kHz —
-    # actual failing point per HANDOFF.md
+    # actual failing point per DEVELOPMENT.md
     kr_real = 1.0162 * x_real
 
     # Determine N_NF and Wiscombe at BF-256 (these depend only on x and ε).

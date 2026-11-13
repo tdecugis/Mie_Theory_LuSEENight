@@ -10,9 +10,10 @@
 #
 
 using Pkg
-Pkg.activate(joinpath(@__DIR__, ".."))
+Pkg.instantiate()
 
 using Printf: @printf
+using DelimitedFiles
 using DoubleFloats
 using CairoMakie
 
@@ -62,18 +63,22 @@ function compute_grid(freq_hz::Float64)
     x   = k * Double64(R_MOON)
 
     println("  x = $(round(Float64(x), digits=1)),  N threads = $(Threads.nthreads())")
+    flush(stdout)
 
     # ── coefficient computation (once) ──
     print("  mie_coefficients ... ")
+    flush(stdout)
     t0     = time()
     coeffs = mie_coefficients(x, M)
     a, b   = coeffs.a, coeffs.b
     @printf "done in %.2f s  (N = %d)\n" (time() - t0) length(a)
+    flush(stdout)
 
     # ── per-pixel near-field (threaded) ──
     intensity = fill(NaN32, NX, NZ)
 
     print("  field evaluation ... ")
+    flush(stdout)
     t1 = time()
     Threads.@threads for idx in eachindex(PIXELS)
         i, j   = PIXELS[idx]
@@ -86,6 +91,7 @@ function compute_grid(freq_hz::Float64)
     end
     elapsed = time() - t1
     @printf "done in %.2f s  (%.3f s/pixel)\n" elapsed (elapsed / length(PIXELS))
+    flush(stdout)
 
     return (intensity = intensity, x = Float64(x), freq = freq_hz, k = k)
 end
@@ -125,26 +131,32 @@ println("="^70)
 println("Moon near-field grid  ($(NX)×$(NZ), D64, clip = $(CLIP_DB) dB)")
 println("m = $M  (Lunar Sourcebook, ρ = 3.34 g/cm³)")
 println("="^70)
+flush(stdout)
 
 results = []
 for (freq, label, slug) in FREQS
     println("\n── $label ──")
     res = compute_grid(freq)
     push!(results, (label = label, slug = slug, res = res))
-end
 
-# individual figures
-for r in results
+    # save raw intensity to CSV immediately — survives a Slurm timeout
+    csv_path = joinpath(@__DIR__, "..", "figures", "moon_$(slug)_intensity.csv")
+    writedlm(csv_path, res.intensity, ',')
+    println("wrote $csv_path")
+    flush(stdout)
+
+    # save individual figure immediately so a timeout mid-run still yields partial results
     fig = Figure(size = (1000, 550))
     ax  = Axis(fig[1, 1];
-               title  = "|E|² Moon @ $(r.label)  (x = $(round(r.res.x, digits=0)),  m = $M)",
+               title  = "|E|² Moon @ $label  (x = $(round(res.x, digits=0)),  m = $M)",
                xlabel = "z (km)",
                ylabel = "x (km)")
-    hm  = plot_grid!(ax, r.res)
+    hm  = plot_grid!(ax, res)
     Colorbar(fig[1, 2], hm; label = "log₁₀ |E|² / |E₀|²")
-    outpath = joinpath(@__DIR__, "..", "figures", "moon_$(r.slug)_d64.png")
+    outpath = joinpath(@__DIR__, "..", "figures", "moon_$(slug)_d64.png")
     save(outpath, fig)
     println("wrote $outpath")
+    flush(stdout)
 end
 
 # combined figure (one panel per frequency)

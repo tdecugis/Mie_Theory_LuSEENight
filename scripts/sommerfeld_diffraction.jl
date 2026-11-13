@@ -87,8 +87,7 @@ function diffraction_intensity(k::Float64, a::Float64, s::Float64, z::Float64, d
 
     # Use more terms near boundary (v ≈ u) for better convergence
     margin = 0.1 * u
-    near_boundary = abs(v - u) < margin
-    
+    near_boundary = abs(v - u) < margin    
     A = (z_safe^2 + s^2 + d^2)/((z_safe + d)^2)
     
     if v < u  # Shadow region
@@ -113,7 +112,6 @@ function diffraction_intensity(k::Float64, a::Float64, s::Float64, z::Float64, d
         phase = (u^2 + v^2) / (2*u)
         sin_phase = sin(phase)
         cos_phase = cos(phase)
-        
         intensity = A * (1.0 + U1^2 + U2^2 - 2*U1*sin_phase + 2*U2*cos_phase)
     end
 

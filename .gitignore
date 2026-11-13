@@ -1,2 +1,14 @@
+<<<<<<< HEAD
 csv_files/
 figures/
+=======
+.DS_Store
+*.swp
+*.swo
+.julia/
+coverage/
+lcov.info
+>>>>>>> c3825c77ea0a19a3ab7f061384508735bd05c4d6
+.ipynb_checkpoints/
+__pycache__/
+*.pyc

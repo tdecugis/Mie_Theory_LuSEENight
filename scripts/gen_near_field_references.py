@@ -28,7 +28,7 @@ Sign-convention pitfalls:
     by comparing both libraries pointwise at small (x, m).
 
 Run:
-  cd /home/zack/src/mie && source .venv/bin/activate && \
+  cd /path/to/Mie_Theory_LuSEENight && source .venv/bin/activate && \
       python scripts/gen_near_field_references.py
 """
 
