@@ -12,7 +12,7 @@ The tested environment is Julia 1.12. Clone the repository and instantiate its
 recorded environment:
 
 ```sh
-git clone https://github.com/Totolecoco-12/Mie_Theory_LuSEENight.git
+git clone https://github.com/tdecugis/Mie_Theory_LuSEENight.git
 cd Mie_Theory_LuSEENight
 julia --project=. -e 'using Pkg; Pkg.instantiate()'
 ```
