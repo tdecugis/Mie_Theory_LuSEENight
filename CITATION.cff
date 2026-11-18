@@ -7,7 +7,7 @@ authors:
     given-names: Zack
   - family-names: Decugis
     given-names: Thomas
-repository-code: "https://github.com/Totolecoco-12/Mie_Theory_LuSEENight"
+repository-code: "https://github.com/tdecugis/Mie_Theory_LuSEENight"
 version: 0.1.0
 date-released: 2026-07-29
 license: MIT
