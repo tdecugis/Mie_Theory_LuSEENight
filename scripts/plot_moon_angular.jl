@@ -45,7 +45,7 @@ const FREQS = [
 ]
 
 const DISTANCES_KM = [200.0, 1000.0, 2000.0]   # above lunar surface
-const N_ANGLES      = 1000                      # 0° (forward) to 90° (limb)
+const N_ANGLES      = 100                      # 0° (forward) to 90° (limb)
 
 const theta_deg = collect(range(0.0, 90.0; length = N_ANGLES))
 

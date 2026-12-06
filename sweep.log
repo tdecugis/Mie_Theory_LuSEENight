@@ -1,0 +1,7 @@
+nohup: ignoring input
+======================================================================
+Moon near-field frequency sweep  (BigFloat, 256-bit)
+m = 2.92 + 0.0982im  (Lunar Sourcebook, ρ = 3.34 g/cm³)
+Altitude: 1000.0 km   Angle: 30.0°
+Frequencies: 100 points, 1.0–100.0 MHz   threads = 244
+======================================================================
